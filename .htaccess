@@ -1,0 +1,3 @@
+# Keep repository metadata and env files from being served publicly.
+RewriteEngine On
+RewriteRule (^|/)\.(git|env) - [F,L]
