@@ -40,13 +40,13 @@ Screen Capture ─────┘                                              �
 
 ## Quick Start (Zero Build Step)
 
-No Webpack, Vite, TypeScript, or bundler is required. Serve the project directory from any PHP-capable web server (PHP is only needed for optional server-side API credential protection; static servers work for offline/mock/local LM Studio modes):
+No Webpack, Vite, TypeScript, or bundler is required. On macOS, one command serves the app at **http://localhost:8080** and keeps it running (needs PHP, no `sudo`):
 
 ```bash
-php -S localhost:8080
+deploy/install-local.sh
 ```
 
-Then open **http://localhost:8080** in a modern Chromium/Safari/Firefox browser.
+Open it in a modern Chromium/Safari/Firefox browser. For other options and for **remote hosts** (Apache or nginx with HTTPS), see [deploy/README.md](deploy/README.md).
 
 ### Instant Demonstration Walkthrough (No Camera or API Keys Needed)
 1. Open `http://localhost:8080`.
