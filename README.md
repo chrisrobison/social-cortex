@@ -81,6 +81,24 @@ Never embed production Deepgram or cloud LLM API keys in client-side JS.
 
 ---
 
+## Deploying on Apache + PHP
+
+The project can be served directly from a directory under an Apache document root with PHP enabled. There is nothing to build or install.
+
+- **Use HTTPS.** Browsers only allow camera, microphone and screen capture on HTTPS or `localhost`.
+- **Keep repository files private.** The included `.htaccess` blocks `.git*` and `.env*` paths. It needs `mod_rewrite` and an `AllowOverride` setting that permits it. To cover every site on a server instead, add this to the Apache configuration:
+
+  ```apache
+  <LocationMatch "/\.(git(/|$)|env)">
+      Require all denied
+  </LocationMatch>
+  ```
+
+  Check it after deploying: a request for `.git/config` under your install URL should return `403`. Other web servers ignore `.htaccess` and need their own rule.
+- **Protect `api/` before adding keys.** The PHP endpoints have no authentication or rate limiting, so anyone who can reach them can spend your API credits or local model capacity. Restrict access before configuring `api/config.php` on a public server.
+
+---
+
 ## Physical Robot Bridge Verification
 
 Start the included zero-dependency mock physical robot controller (simulating an OpenSCAD animatronic head without eyelids):
