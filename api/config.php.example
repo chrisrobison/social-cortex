@@ -1,0 +1,13 @@
+<?php
+/**
+ * Copy this file to `api/config.php` (gitignored) or set environment variables
+ * to protect API credentials server-side.
+ */
+
+return [
+    'DEEPGRAM_API_KEY' => getenv('DEEPGRAM_API_KEY') ?: '',
+    'LLM_API_KEY'      => getenv('OPENAI_API_KEY') ?: getenv('LLM_API_KEY') ?: '',
+    'LLM_ENDPOINT'     => getenv('LLM_ENDPOINT') ?: 'https://api.openai.com/v1/chat/completions',
+    'LLM_DEFAULT_MODEL'=> getenv('LLM_DEFAULT_MODEL') ?: 'gpt-4o-mini',
+    'DEEPGRAM_TTS_MODEL' => getenv('DEEPGRAM_TTS_MODEL') ?: 'aura-asteria-en',
+];

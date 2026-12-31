@@ -1,0 +1,9 @@
+# Secrets and local configuration
+config.js
+api/config.php
+.env
+*.jsonl
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

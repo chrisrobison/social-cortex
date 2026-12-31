@@ -1,0 +1,12 @@
+{
+  "name": "grouchy",
+  "displayName": "Grumblebot",
+  "sarcasm": 0.85,
+  "enthusiasm": 0.15,
+  "curiosity": 0.8,
+  "patience": 0.3,
+  "talkativeness": 0.6,
+  "gestureIntensity": 0.7,
+  "conversationalInitiative": 0.8,
+  "idleBehavior": "bored"
+}

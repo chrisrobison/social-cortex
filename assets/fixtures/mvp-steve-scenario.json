@@ -1,0 +1,254 @@
+{
+  "name": "MVP Demonstration: Multiparty Room, Steve Arrives Late & Pricing Discussion",
+  "description": "Deterministic replay verifying all 15 MVP acceptance criteria plus Cortex Meet screen awareness and multimodal reaction correlation.",
+  "steps": [
+    {
+      "atMs": 200,
+      "kind": "vision_frame",
+      "faces": [
+        {
+          "position": { "x": 0.28, "y": 0.46, "width": 0.16, "height": 0.22, "depth": 1.4 },
+          "headPose": { "yaw": 6, "pitch": -2, "roll": 0 },
+          "gaze": { "bearing": 0.1, "strength": 0.15, "lookingAtCamera": true },
+          "mouthOpenness": 0.04,
+          "eyeOpenness": 0.92,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.18, "handRaisedScore": 0 },
+          "confidence": 0.95
+        },
+        {
+          "position": { "x": 0.56, "y": 0.48, "width": 0.15, "height": 0.21, "depth": 1.5 },
+          "headPose": { "yaw": -8, "pitch": 0, "roll": 1 },
+          "gaze": { "bearing": -0.1, "strength": 0.18, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.94,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.93
+        }
+      ]
+    },
+    { "atMs": 500, "kind": "introduce", "participantId": "participant-001", "name": "Chris" },
+    { "atMs": 600, "kind": "introduce", "participantId": "participant-002", "name": "Dana" },
+    {
+      "atMs": 1200,
+      "kind": "vision_frame",
+      "faces": [
+        {
+          "position": { "x": 0.28, "y": 0.46, "width": 0.16, "height": 0.22, "depth": 1.4 },
+          "headPose": { "yaw": 5, "pitch": -1, "roll": 0 },
+          "gaze": { "bearing": 0.08, "strength": 0.12, "lookingAtCamera": true },
+          "mouthOpenness": 0.42,
+          "eyeOpenness": 0.9,
+          "eyebrowHeight": 0.26,
+          "posture": { "torsoScale": 0.18, "handRaisedScore": 0 },
+          "confidence": 0.96
+        },
+        {
+          "position": { "x": 0.56, "y": 0.48, "width": 0.15, "height": 0.21, "depth": 1.5 },
+          "headPose": { "yaw": -14, "pitch": 0, "roll": 1 },
+          "gaze": { "bearing": -0.2, "strength": 0.25, "lookingAtCamera": false },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.94,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.93
+        }
+      ]
+    },
+    {
+      "atMs": 1500,
+      "kind": "transcript",
+      "participantId": "participant-001",
+      "diarizationSpeaker": 0,
+      "text": "Hello! Ready to review our Q3 subscription plan?"
+    },
+    {
+      "atMs": 4200,
+      "kind": "vision_frame",
+      "faces": [
+        {
+          "position": { "x": 0.28, "y": 0.46, "width": 0.16, "height": 0.22, "depth": 1.4 },
+          "headPose": { "yaw": 6, "pitch": -2, "roll": 0 },
+          "gaze": { "bearing": 0.1, "strength": 0.15, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.92,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.18, "handRaisedScore": 0 },
+          "confidence": 0.95
+        },
+        {
+          "position": { "x": 0.56, "y": 0.48, "width": 0.15, "height": 0.21, "depth": 1.5 },
+          "headPose": { "yaw": -8, "pitch": 0, "roll": 1 },
+          "gaze": { "bearing": -0.1, "strength": 0.18, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.94,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.93
+        },
+        {
+          "position": { "x": 0.86, "y": 0.44, "width": 0.14, "height": 0.20, "depth": 1.6 },
+          "headPose": { "yaw": -10, "pitch": -2, "roll": 0 },
+          "gaze": { "bearing": -0.1, "strength": 0.15, "lookingAtCamera": true },
+          "mouthOpenness": 0.04,
+          "eyeOpenness": 0.92,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.16, "handRaisedScore": 0 },
+          "confidence": 0.91
+        }
+      ]
+    },
+    {
+      "atMs": 6800,
+      "kind": "vision_frame",
+      "faces": [
+        {
+          "position": { "x": 0.28, "y": 0.46, "width": 0.16, "height": 0.22, "depth": 1.4 },
+          "headPose": { "yaw": 6, "pitch": -2, "roll": 0 },
+          "gaze": { "bearing": 0.1, "strength": 0.15, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.92,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.18, "handRaisedScore": 0 },
+          "confidence": 0.95
+        },
+        {
+          "position": { "x": 0.56, "y": 0.48, "width": 0.15, "height": 0.21, "depth": 1.5 },
+          "headPose": { "yaw": -8, "pitch": 0, "roll": 1 },
+          "gaze": { "bearing": -0.1, "strength": 0.18, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.94,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.93
+        },
+        {
+          "position": { "x": 0.78, "y": 0.45, "width": 0.15, "height": 0.21, "depth": 1.5 },
+          "headPose": { "yaw": -5, "pitch": -1, "roll": 0 },
+          "gaze": { "bearing": -0.05, "strength": 0.1, "lookingAtCamera": true },
+          "mouthOpenness": 0.35,
+          "eyeOpenness": 0.93,
+          "eyebrowHeight": 0.26,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.94
+        }
+      ]
+    },
+    {
+      "atMs": 7100,
+      "kind": "transcript",
+      "participantId": "participant-003",
+      "diarizationSpeaker": 2,
+      "text": "Hi sorry, I'm Steve."
+    },
+    {
+      "atMs": 8200,
+      "kind": "vision_frame",
+      "faces": [
+        {
+          "position": { "x": 0.28, "y": 0.46, "width": 0.16, "height": 0.22, "depth": 1.4 },
+          "headPose": { "yaw": 6, "pitch": -2, "roll": 0 },
+          "gaze": { "bearing": 0.1, "strength": 0.15, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.92,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.18, "handRaisedScore": 0 },
+          "confidence": 0.95
+        },
+        {
+          "position": { "x": 0.56, "y": 0.48, "width": 0.15, "height": 0.21, "depth": 1.5 },
+          "headPose": { "yaw": -8, "pitch": 0, "roll": 1 },
+          "gaze": { "bearing": -0.1, "strength": 0.18, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.94,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.93
+        },
+        {
+          "position": { "x": 0.72, "y": 0.49, "width": 0.16, "height": 0.22, "depth": 1.42 },
+          "headPose": { "yaw": -4, "pitch": 0, "roll": 0 },
+          "gaze": { "bearing": -0.04, "strength": 0.12, "lookingAtCamera": true },
+          "mouthOpenness": 0.04,
+          "eyeOpenness": 0.93,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.18, "handRaisedScore": 0 },
+          "confidence": 0.95
+        }
+      ]
+    },
+    {
+      "atMs": 11500,
+      "kind": "slide",
+      "summary": "Pricing proposal, $50/month.",
+      "text": "Q3 Pricing Tier Proposal: Standard Plan $50/month per seat."
+    },
+    {
+      "atMs": 12400,
+      "kind": "transcript",
+      "participantId": "participant-001",
+      "diarizationSpeaker": 0,
+      "text": "We should charge fifty dollars a month. I think that's reasonable."
+    },
+    {
+      "atMs": 13100,
+      "kind": "behavior",
+      "participantId": "participant-002",
+      "behavior": "eyebrow_raise",
+      "duration": 520,
+      "confidence": 0.84,
+      "evidence": { "normalizedElevationDelta": 0.082 }
+    },
+    {
+      "atMs": 13450,
+      "kind": "behavior",
+      "participantId": "participant-003",
+      "behavior": "head_shake",
+      "duration": 650,
+      "confidence": 0.91,
+      "evidence": { "yawChanges": 3, "amplitude": 14.2 }
+    },
+    {
+      "atMs": 14200,
+      "kind": "behavior",
+      "participantId": "participant-002",
+      "behavior": "hand_raise",
+      "duration": 900,
+      "confidence": 0.92,
+      "evidence": { "peakHandRaisedScore": 0.85, "wristRelativeToShoulder": 0.19 }
+    },
+    {
+      "atMs": 14500,
+      "kind": "behavior",
+      "participantId": "participant-002",
+      "behavior": "lean_forward",
+      "duration": 700,
+      "confidence": 0.81,
+      "evidence": { "scaleIncreasePct": 18.5 }
+    },
+    {
+      "atMs": 16200,
+      "kind": "transcript",
+      "participantId": "participant-002",
+      "diarizationSpeaker": 1,
+      "text": "That seems expensive. Should we offer a $29 starter tier?"
+    },
+    {
+      "atMs": 19500,
+      "kind": "behavior",
+      "participantId": "participant-003",
+      "behavior": "nod",
+      "duration": 580,
+      "confidence": 0.89,
+      "evidence": { "pitchChanges": 3, "amplitude": 10.6 }
+    },
+    {
+      "atMs": 20100,
+      "kind": "transcript",
+      "participantId": "participant-001",
+      "diarizationSpeaker": 0,
+      "text": "Agreed, let's go with a $29 starter tier and I'll send the updated pricing sheet by Friday."
+    }
+  ]
+}

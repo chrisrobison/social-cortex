@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Social Cortex — Multimodal Conversational Perception Studio</title>
+  <link rel="stylesheet" href="./css/studio.css" />
+</head>
+<body data-studio-mode="developer">
+  <!-- LARC PAN Bus element for native Web Component pub/sub -->
+  <pan-bus></pan-bus>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Social Cortex</h1>
+        <span class="subtitle">Multimodal Context Engine · Robot &amp; Meet Studio</span>
+      </div>
+    </div>
+
+    <div class="sensing-indicators" aria-live="polite">
+      <span class="ind" id="ind-cam" title="Camera status">CAM OFF</span>
+      <span class="ind" id="ind-mic" title="Microphone status">MIC OFF</span>
+      <span class="ind" id="ind-screen" title="Screen share status">SCREEN OFF</span>
+      <span class="ind" id="ind-rec" title="Session recorder status">REC OFF</span>
+    </div>
+
+    <div class="top-actions">
+      <div class="mode-toggle" role="group" aria-label="Display Mode">
+        <button id="btn-mode-demo" class="seg-btn">Demonstration Mode</button>
+        <button id="btn-mode-dev" class="seg-btn active">Developer Mode</button>
+      </div>
+      <select id="personality-select" aria-label="Robot Personality"></select>
+      <button id="btn-replay-mvp" class="btn primary">▶ Run MVP Demo</button>
+    </div>
+  </header>
+
+  <!-- Privacy & Authorization Control Bar -->
+  <section class="control-strip">
+    <div class="group">
+      <button id="btn-toggle-cam" class="btn">Enable Camera</button>
+      <button id="btn-toggle-mic" class="btn">Enable Mic</button>
+      <button id="btn-toggle-screen" class="btn">Share Screen</button>
+      <button id="btn-toggle-mute" class="btn">🔊 Voice On</button>
+    </div>
+    <div class="group">
+      <label class="inline-select">
+        LLM:
+        <select id="llm-mode-select">
+          <option value="mock" selected>Built-in Mock (Offline)</option>
+          <option value="local">Local OpenAI / LM Studio</option>
+          <option value="proxy">PHP API Proxy</option>
+        </select>
+      </label>
+      <label class="inline-select">
+        Attention:
+        <select id="attention-mode-select">
+          <option value="group-conversation" selected>Group Conversation</option>
+          <option value="follow-speaker">Follow Active Speaker</option>
+          <option value="exclusive-conversation">Exclusive Focus</option>
+          <option value="scan">Scan Room</option>
+        </select>
+      </label>
+      <button id="btn-replay-occlusion" class="btn subtle">Occlusion Replay</button>
+    </div>
+    <div class="group privacy-group">
+      <label class="checkbox-label" title="Requires explicit participant consent; raw audio/video stays disabled">
+        <input type="checkbox" id="chk-consent" /> Consent to Record Features
+      </label>
+      <button id="btn-rec-toggle" class="btn subtle" disabled>Start Recording</button>
+      <button id="btn-export-jsonl" class="btn subtle">Export JSONL</button>
+      <button id="btn-wipe-data" class="btn danger">Wipe Data</button>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="studio-grid">
+    <!-- Hero Robot Card (Centered & Enlarged in Demonstration Mode) -->
+    <section class="panel robot-panel">
+      <div class="panel-head">
+        <h2>Virtual Robot Embodiment</h2>
+        <div class="mini-actions">
+          <button id="btn-nod" class="btn xs">Nod</button>
+          <button id="btn-shake" class="btn xs">Shake</button>
+          <button id="btn-blink" class="btn xs">Blink</button>
+          <button id="btn-express-curious" class="btn xs">Curious</button>
+          <button id="btn-express-skeptical" class="btn xs">Skeptical</button>
+        </div>
+      </div>
+
+      <div class="robot-stage">
+        <robot-head id="robot-head" personality="grouchy"></robot-head>
+      </div>
+
+      <div class="caption-bar" id="robot-caption">
+        Ready. Enable Camera &amp; Mic for live room intelligence, or press <strong>▶ Run MVP Demo</strong> for deterministic replay.
+      </div>
+
+      <!-- Quick Chat / Simulated Speech Injector (works in both Demo & Dev modes) -->
+      <form id="manual-speech-form" class="speech-form">
+        <input id="manual-speech-input" type="text" placeholder="Type spoken utterance (e.g. &quot;Hi, I'm Steve&quot;)..." />
+        <button type="submit" class="btn primary">Speak</button>
+      </form>
+    </section>
+
+    <!-- Developer Mode Panels -->
+    <section class="panel dev-only perception-panel">
+      <div class="panel-head">
+        <h2>Visual &amp; Acoustic Perception</h2>
+        <button id="btn-sim-slide" class="btn xs">+ Simulate Slide</button>
+      </div>
+      <perception-view id="perception-view"></perception-view>
+    </section>
+
+    <section class="panel dev-only participants-panel">
+      <div class="panel-head">
+        <h2>Participant Registry &amp; Fallbacks</h2>
+        <span class="hint">Manual name / speaker override</span>
+      </div>
+      <participant-list id="participant-list"></participant-list>
+    </section>
+
+    <section class="panel dev-only timeline-panel">
+      <div class="panel-head">
+        <h2>Multimodal Timeline &amp; Context Compiler</h2>
+        <span class="hint">Observed vs Inferred · Click ✓/✕ to label</span>
+      </div>
+      <conversation-timeline id="conversation-timeline"></conversation-timeline>
+    </section>
+
+    <section class="panel dev-only meet-panel">
+      <div class="panel-head">
+        <h2>Cortex Meet (Reference App)</h2>
+        <span class="hint">Consumes Social Cortex SDK</span>
+      </div>
+      <meeting-panel id="meeting-panel"></meeting-panel>
+    </section>
+
+    <section class="panel dev-only articulation-panel">
+      <div class="panel-head">
+        <h2>Articulation &amp; Physical Robot Bridge</h2>
+        <button id="btn-auto-pose" class="btn xs">Auto Gaze</button>
+      </div>
+
+      <div class="sliders">
+        <label>Head Yaw <input type="range" id="sl-head-yaw" min="-1" max="1" step="0.05" value="0" /></label>
+        <label>Head Pitch <input type="range" id="sl-head-pitch" min="-1" max="1" step="0.05" value="0" /></label>
+        <label>Eye Yaw <input type="range" id="sl-eye-yaw" min="-1" max="1" step="0.05" value="0" /></label>
+        <label>Brow Left <input type="range" id="sl-brow-left" min="-1" max="1" step="0.05" value="0" /></label>
+        <label>Brow Right <input type="range" id="sl-brow-right" min="-1" max="1" step="0.05" value="0" /></label>
+        <label>Mouth Open <input type="range" id="sl-mouth-open" min="0" max="1" step="0.05" value="0" /></label>
+      </div>
+
+      <div class="bridge-box">
+        <div class="bridge-row">
+          <input type="text" id="bridge-url" value="ws://localhost:8765" aria-label="Physical Robot WebSocket URL" />
+          <button id="btn-bridge-connect" class="btn xs">Connect Robot</button>
+        </div>
+        <div class="bridge-status" id="bridge-status">Physical Bridge: Disconnected (same v1 robot.pose protocol)</div>
+      </div>
+
+      <div class="telemetry-row">
+        <span>Simulated Telemetry:</span>
+        <button id="btn-hot-cpu" class="btn xs">CPU 78°C Quip</button>
+        <button id="btn-low-bat" class="btn xs">Battery 18% Quip</button>
+        <button id="btn-crit-alert" class="btn xs danger">Safety Alert</button>
+      </div>
+    </section>
+
+    <section class="panel dev-only inspector-panel">
+      <div class="panel-head">
+        <h2>LARC Event Bus &amp; Performance Metrics</h2>
+        <span class="hint">Zero-build ES Modules · Local Vision</span>
+      </div>
+      <event-inspector id="event-inspector"></event-inspector>
+    </section>
+  </main>
+
+  <footer class="privacy-footer">
+    <span><strong>Privacy Disclosure:</strong> Video frames are processed locally in your browser via Human.js. Raw video/audio recording is disabled by default. Audio or compiled text is only sent externally if you enable Deepgram or a remote LLM provider.</span>
+  </footer>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

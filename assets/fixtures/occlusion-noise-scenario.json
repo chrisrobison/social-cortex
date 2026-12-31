@@ -1,0 +1,78 @@
+{
+  "name": "Stress Test: Temporary Occlusion, Backchannels & Interruption Yielding",
+  "description": "Verifies stable tracking across temporary occlusion (person.reappeared), backchannel filtering, and graceful turn yielding.",
+  "steps": [
+    {
+      "atMs": 100,
+      "kind": "vision_frame",
+      "faces": [
+        {
+          "position": { "x": 0.35, "y": 0.48, "width": 0.16, "height": 0.22 },
+          "headPose": { "yaw": 4, "pitch": 0, "roll": 0 },
+          "gaze": { "bearing": 0, "strength": 0.1, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.9,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.94
+        },
+        {
+          "position": { "x": 0.65, "y": 0.48, "width": 0.16, "height": 0.22 },
+          "headPose": { "yaw": -4, "pitch": 0, "roll": 0 },
+          "gaze": { "bearing": 0, "strength": 0.1, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.9,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.94
+        }
+      ]
+    },
+    { "atMs": 300, "kind": "introduce", "participantId": "participant-001", "name": "Alex" },
+    { "atMs": 350, "kind": "introduce", "participantId": "participant-002", "name": "Jordan" },
+    {
+      "atMs": 1200,
+      "kind": "vision_frame",
+      "faces": [
+        {
+          "position": { "x": 0.38, "y": 0.48, "width": 0.16, "height": 0.22 },
+          "headPose": { "yaw": 2, "pitch": 0, "roll": 0 },
+          "gaze": { "bearing": 0, "strength": 0.1, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.9,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.94
+        }
+      ]
+    },
+    {
+      "atMs": 2200,
+      "kind": "vision_frame",
+      "faces": [
+        {
+          "position": { "x": 0.36, "y": 0.48, "width": 0.16, "height": 0.22 },
+          "headPose": { "yaw": 3, "pitch": 0, "roll": 0 },
+          "gaze": { "bearing": 0, "strength": 0.1, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.9,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.94
+        },
+        {
+          "position": { "x": 0.67, "y": 0.49, "width": 0.16, "height": 0.22 },
+          "headPose": { "yaw": -5, "pitch": 0, "roll": 0 },
+          "gaze": { "bearing": 0, "strength": 0.1, "lookingAtCamera": true },
+          "mouthOpenness": 0.03,
+          "eyeOpenness": 0.9,
+          "eyebrowHeight": 0.25,
+          "posture": { "torsoScale": 0.17, "handRaisedScore": 0 },
+          "confidence": 0.93
+        }
+      ]
+    },
+    { "atMs": 2800, "kind": "transcript", "participantId": "participant-001", "text": "Uh-huh." },
+    { "atMs": 3600, "kind": "transcript", "participantId": "participant-002", "text": "Can we double-check the launch timeline?" }
+  ]
+}
