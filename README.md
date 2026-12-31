@@ -79,6 +79,8 @@ Never embed production Deepgram or cloud LLM API keys in client-side JS.
    - `OPENAI_API_KEY` / `LLM_API_KEY` & `LLM_ENDPOINT`: Used by `api/llm-proxy.php` for OpenAI-compatible chat completions.
 3. **Local LLM (LM Studio / Ollama):** Select **Local OpenAI / LM Studio** in the Studio toolbar (defaults to `http://localhost:1234/v1/chat/completions`, configurable in `config.js`).
 
+4. **Subscription CLIs instead of API keys:** `tools/llm-bridge.mjs` answers OpenAI-style requests through the `claude` and `codex` CLIs logged in on the server (or a local Ollama). Run it with `deploy/cortex-llm-bridge.service`, which sandboxes it; the prompts contain room speech, so tools stay disabled. Set `BRIDGE_TOKEN` in `/etc/cortex-llm-bridge.env`, then in `api/config.php` set `LLM_ENDPOINT` to `http://127.0.0.1:8787/v1/chat/completions`, `LLM_API_KEY` to the token and `LLM_DEFAULT_MODEL` to `claude`. Intended for your own personal use; check each provider's subscription terms.
+
 ---
 
 ## Deploying on Apache + PHP

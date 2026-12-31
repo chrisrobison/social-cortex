@@ -227,8 +227,16 @@ voiceSelect.addEventListener('change', (e) => selectVoice(e.target.value));
 if (voiceSelect.value === 'kokoro') selectVoice('kokoro');
 
 // LLM & Attention Mode selectors
-document.getElementById('llm-mode-select').addEventListener('change', (e) => {
-  llm.configure({ mode: e.target.value });
+// Extra choices from config.js, each a model served through the PHP proxy
+const llmSelect = document.getElementById('llm-mode-select');
+const defaultModel = llm.model;
+for (const { model, label } of userConfig.llm?.providers || []) {
+  llmSelect.add(new Option(label, `proxy:${model}`));
+}
+
+llmSelect.addEventListener('change', (e) => {
+  const [mode, ...model] = e.target.value.split(':');
+  llm.configure({ mode, model: model.join(':') || defaultModel });
 });
 document.getElementById('attention-mode-select').addEventListener('change', (e) => {
   const m = e.target.value;
@@ -536,7 +544,8 @@ const inShadow = (el, selector) => el.shadowRoot.querySelector(selector);
 
 settings.bindControl('personality', personalitySelect);
 settings.bindControl('voice', voiceSelect);
-byId('llm-mode-select').value = llm.mode; // show the configured default
+const configured = `${llm.mode}:${llm.model}`; // show the configured default
+llmSelect.value = [...llmSelect.options].some((o) => o.value === configured) ? configured : llm.mode;
 settings.bindControl('llm', byId('llm-mode-select'));
 settings.bindControl('attention', byId('attention-mode-select'));
 settings.bindControl('bridgeUrl', byId('bridge-url'));

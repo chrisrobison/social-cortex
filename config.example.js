@@ -23,6 +23,8 @@ window.SOCIAL_CORTEX_CONFIG = {
     endpoint: './api/llm-proxy.php',
     localEndpoint: 'http://localhost:1234/v1/chat/completions',
     model: 'gpt-4o-mini',
+    // Extra toolbar choices sent through the PHP proxy. With tools/llm-bridge.mjs:
+    // providers: [{ model: 'claude', label: 'Claude' }, { model: 'codex', label: 'ChatGPT (Codex)' }],
     temperature: 0.7,
     maxTokens: 180,
   },

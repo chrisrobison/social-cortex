@@ -1,0 +1,27 @@
+# Runs tools/llm-bridge.mjs as the user whose CLIs are logged in. Adjust the user
+# and paths, then copy to /etc/systemd/system/.
+[Unit]
+Description=Social Cortex LLM bridge (subscription CLIs)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=cdr
+EnvironmentFile=/etc/cortex-llm-bridge.env
+Environment=PATH=/home/cdr/.local/bin:/home/cdr/.nvm/versions/node/v22.22.0/bin:/usr/bin:/bin
+ExecStart=/home/cdr/.nvm/versions/node/v22.22.0/bin/node /home/cdr/domains/cdr2.com/cortex/tools/llm-bridge.mjs
+Restart=on-failure
+
+# The CLIs see an empty home apart from their programs and logins, and cannot use sudo.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/cdr/.local/bin /home/cdr/.local/share/claude /home/cdr/.nvm
+BindReadOnlyPaths=/home/cdr/domains/cdr2.com/cortex/tools
+BindPaths=/home/cdr/.claude /home/cdr/.claude.json /home/cdr/.codex
+
+[Install]
+WantedBy=multi-user.target
