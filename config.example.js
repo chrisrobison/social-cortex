@@ -1,6 +1,6 @@
 /**
- * Copy this file to `config.js` and include `<script src="./config.js"></script>`
- * before `js/app.js` in `index.html` to customize runtime providers.
+ * Copy this file to `config.js` to customize runtime providers.
+ * `index.html` loads it before `js/app.js` when it exists.
  *
  * SECURITY: Never put production cloud API keys (Deepgram, OpenAI) in this file.
  * Put cloud secrets in `api/config.php` or server environment variables instead.

@@ -73,7 +73,7 @@ Open it in a modern Chromium/Safari/Firefox browser. For other options and for *
 
 Never embed production Deepgram or cloud LLM API keys in client-side JS.
 
-1. **Client Configuration:** Copy `config.example.js` to `config.js` and load it before `js/app.js` if customizing defaults.
+1. **Client Configuration:** Copy `config.example.js` to `config.js` to customize defaults; `index.html` loads it when present.
 2. **Server-Side PHP Proxy:** Copy `api/config.php.example` to `api/config.php` (gitignored) or export environment variables:
    - `DEEPGRAM_API_KEY`: Used by `api/deepgram-token.php` to mint short-lived ephemeral JWTs via `POST https://api.deepgram.com/v1/auth/grant` (authenticated in browser WebSocket via `['token', access_token]` subprotocol) and by `api/tts-proxy.php` for optional Deepgram Aura TTS.
    - `OPENAI_API_KEY` / `LLM_API_KEY` & `LLM_ENDPOINT`: Used by `api/llm-proxy.php` for OpenAI-compatible chat completions.

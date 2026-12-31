@@ -536,6 +536,7 @@ const inShadow = (el, selector) => el.shadowRoot.querySelector(selector);
 
 settings.bindControl('personality', personalitySelect);
 settings.bindControl('voice', voiceSelect);
+byId('llm-mode-select').value = llm.mode; // show the configured default
 settings.bindControl('llm', byId('llm-mode-select'));
 settings.bindControl('attention', byId('attention-mode-select'));
 settings.bindControl('bridgeUrl', byId('bridge-url'));
