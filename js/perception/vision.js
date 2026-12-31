@@ -153,30 +153,28 @@ export function extractVisualFeatures(result, frameWidth, frameHeight, timestamp
       }
     }
 
-    // Associate raised wrist from body keypoints or hands
+    // Associate raised wrist from body keypoints or hands. A raised hand is at
+    // face height or higher and beside the face, so chin rests and face touches don't count.
     let wristRelativeToShoulder = null;
     let handRaisedScore = 0;
-    if (matchedBody) {
-      const kp = matchedBody.keypoints;
-      const shoulderY = matchedBody.shoulderCenter?.y ?? (cy + nh * 0.85);
-      for (const side of ['leftWrist', 'rightWrist']) {
-        if (kp[side] && kp[side].score > 0.35) {
-          const rel = shoulderY - kp[side].y; // positive = wrist above shoulder
-          if (wristRelativeToShoulder === null || rel > wristRelativeToShoulder) {
-            wristRelativeToShoulder = Number(rel.toFixed(3));
-          }
-        }
+    const scoredShoulderY = (kp) => (kp && kp.score > 0.35 ? kp.y : null);
+    const consider = (wrist, shoulderY) => {
+      const dx = Math.abs(wrist.x - cx);
+      if (wrist.y > cy + nh / 2 || dx < nw * 0.6 || dx > Math.max(0.32, nw * 2)) return;
+      const rel = shoulderY - wrist.y; // positive = wrist above shoulder
+      if (wristRelativeToShoulder === null || rel > wristRelativeToShoulder) {
+        wristRelativeToShoulder = Number(rel.toFixed(3));
+      }
+    };
+    const estimatedShoulderY = cy + nh * 0.9;
+    for (const side of ['left', 'right']) {
+      const wrist = matchedBody?.keypoints[`${side}Wrist`];
+      if (wrist && wrist.score > 0.35) {
+        consider(wrist, scoredShoulderY(matchedBody.keypoints[`${side}Shoulder`]) ?? estimatedShoulderY);
       }
     }
     for (const hand of normalizedHands) {
-      if (!hand.wrist) continue;
-      if (Math.abs(hand.wrist.x - cx) < 0.32) {
-        const shoulderEstimateY = matchedBody?.shoulderCenter?.y ?? (cy + nh * 0.9);
-        const rel = shoulderEstimateY - hand.wrist.y;
-        if (wristRelativeToShoulder === null || rel > wristRelativeToShoulder) {
-          wristRelativeToShoulder = Number(rel.toFixed(3));
-        }
-      }
+      if (hand.wrist) consider(hand.wrist, estimatedShoulderY);
     }
     if (wristRelativeToShoulder !== null && wristRelativeToShoulder > 0.04) {
       handRaisedScore = Number(Math.min(1, wristRelativeToShoulder / 0.22).toFixed(3));
@@ -215,6 +213,14 @@ export function extractVisualFeatures(result, frameWidth, frameHeight, timestamp
     };
   });
 
+  const objects = (Array.isArray(result?.object) ? result.object : [])
+    .filter((o) => o.box)
+    .map((o) => ({
+      label: o.label || 'object',
+      score: Number((o.score ?? 0).toFixed(3)),
+      box: [o.box[0] / w, o.box[1] / h, o.box[2] / w, o.box[3] / h].map((n) => Number(n.toFixed(4))),
+    }));
+
   return {
     timestamp,
     frameWidth: w,
@@ -222,6 +228,7 @@ export function extractVisualFeatures(result, frameWidth, frameHeight, timestamp
     faces: observations,
     bodies: normalizedBodies,
     hands: normalizedHands,
+    objects,
   };
 }
 
@@ -241,6 +248,8 @@ export class VisualPerception {
     this.maxFps = options.maxFps ?? 15;
     this.enableBody = options.enableBody ?? true;
     this.enableHand = options.enableHand ?? true;
+    this.enableObject = options.enableObject ?? true;
+    this.objectsActive = this.enableObject; // Runtime toggle (dev view only)
     this.enableDescription = options.enableDescription ?? false; // Opt-in face embeddings
     this.useWorker = options.useWorker ?? false;
 
@@ -297,7 +306,7 @@ export class VisualPerception {
       },
       body: { enabled: this.enableBody, maxDetected: 6 },
       hand: { enabled: this.enableHand, maxDetected: 4, landmarks: false },
-      object: { enabled: false },
+      object: { enabled: this.enableObject, maxDetected: 10, minConfidence: 0.35 },
       gesture: { enabled: false },
       segmentation: { enabled: false },
     };
@@ -305,6 +314,7 @@ export class VisualPerception {
     this.human = new HumanCtor(config);
     await this.human.load();
     await this.human.warmup();
+    this.setObjectDetection(this.objectsActive);
     this.status = 'ready';
     this.bus.publish('vision.status', { status: this.status, backend: this.human.config.backend }, { source: 'camera-01' });
   }
@@ -318,6 +328,7 @@ export class VisualPerception {
         if (e.data.type === 'ready') {
           clearTimeout(timeout);
           this._worker = worker;
+          this.setObjectDetection(this.objectsActive);
           resolve();
         } else if (e.data.type === 'result') {
           this._handleWorkerResult(e.data);
@@ -336,9 +347,17 @@ export class VisualPerception {
           modelBasePath: HUMAN_MODELS_CDN,
           enableBody: this.enableBody,
           enableHand: this.enableHand,
+          enableObject: this.enableObject,
         },
       });
     });
+  }
+
+  /** Turn object identification on/off (skips inference when off). */
+  setObjectDetection(enabled) {
+    this.objectsActive = Boolean(enabled) && this.enableObject;
+    if (this.human) this.human.config.object.enabled = this.objectsActive;
+    this._worker?.postMessage({ type: 'objects', enabled: this.objectsActive });
   }
 
   /**

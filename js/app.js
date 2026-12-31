@@ -22,6 +22,7 @@ import { PhysicalRobotBridge } from './robot/hardware-bridge.js';
 import { CortexMeet } from './apps/cortex-meet.js';
 import { SessionRecorder } from './recording/recorder.js';
 import { DeterministicReplay } from './recording/replay.js';
+import { Settings } from './settings.js';
 
 // Register native Web Components
 import './components/robot-head.js';
@@ -135,6 +136,20 @@ cortex.on('vision.frame', (evt) => {
   perceptionView.updateFrame(evt.data);
 });
 
+cortex.on('person.position.updated', (evt) => {
+  if (evt.data.isFreshDetection !== false) perceptionView.addTrailPoint(evt.data.id, evt.data.position);
+});
+
+cortex.on('behavior.detected', (evt) => {
+  perceptionView.addBehavior(evt.data.participantId, evt.data.behavior);
+});
+
+// Object identification only runs while the dev view can show it
+function syncObjectDetection() {
+  cortex.vision.setObjectDetection(document.body.dataset.studioMode === 'developer' && perceptionView.objectsEnabled);
+}
+perceptionView.addEventListener('objects-toggle', syncObjectDetection);
+
 cortex.on('audio.level', (evt) => {
   perceptionView.updateAudioLevel(evt.data);
 });
@@ -172,11 +187,13 @@ btnDemo.addEventListener('click', () => {
   document.body.dataset.studioMode = 'demo';
   btnDemo.classList.add('active');
   btnDev.classList.remove('active');
+  syncObjectDetection();
 });
 btnDev.addEventListener('click', () => {
   document.body.dataset.studioMode = 'developer';
   btnDev.classList.add('active');
   btnDemo.classList.remove('active');
+  syncObjectDetection();
 });
 
 // Personality switch
@@ -185,6 +202,29 @@ personalitySelect.addEventListener('change', (e) => {
   personality.setPersonality(name);
   robotHead.setPersonality(name);
 });
+
+// Voice engine selector (Kokoro downloads its model only when chosen)
+const voiceSelect = document.getElementById('voice-select');
+const kokoroLabel = tts.kokoro.device === 'webgpu' ? 'Kokoro (local GPU, 326 MB)' : 'Kokoro (local CPU, 92 MB)';
+voiceSelect.querySelector('option[value="kokoro"]').textContent = kokoroLabel;
+voiceSelect.value = tts.mode === 'kokoro' ? 'kokoro' : 'browser';
+async function selectVoice(mode) {
+  tts.setMode(mode);
+  const option = voiceSelect.querySelector('option[value="kokoro"]');
+  if (mode !== 'kokoro' || tts.kokoro.ready) return;
+  option.textContent = 'Kokoro (loading…)';
+  try {
+    await tts.kokoro.load();
+    option.textContent = 'Kokoro (local, ready)';
+  } catch (err) {
+    option.textContent = kokoroLabel;
+    tts.setMode('browser');
+    voiceSelect.value = 'browser';
+    captionEl.textContent = `Kokoro failed to load: ${err.message}`;
+  }
+}
+voiceSelect.addEventListener('change', (e) => selectVoice(e.target.value));
+if (voiceSelect.value === 'kokoro') selectVoice('kokoro');
 
 // LLM & Attention Mode selectors
 document.getElementById('llm-mode-select').addEventListener('change', (e) => {
@@ -488,6 +528,32 @@ document.getElementById('btn-wipe-data').addEventListener('click', async () => {
   captionEl.textContent = 'All session data and local IndexedDB memory cleared.';
   refreshViews();
 });
+
+// Restore saved preferences last, once every handler above is listening
+const settings = new Settings();
+const byId = (id) => document.getElementById(id);
+const inShadow = (el, selector) => el.shadowRoot.querySelector(selector);
+
+settings.bindControl('personality', personalitySelect);
+settings.bindControl('voice', voiceSelect);
+settings.bindControl('llm', byId('llm-mode-select'));
+settings.bindControl('attention', byId('attention-mode-select'));
+settings.bindControl('bridgeUrl', byId('bridge-url'));
+settings.bindControl('overlays', inShadow(perceptionView, '#toggle-overlays'));
+settings.bindControl('objects', inShadow(perceptionView, '#toggle-objects'));
+settings.bindButtons('studioMode', { demo: btnDemo, developer: btnDev });
+settings.bindButtons('meetMode', {
+  observer: inShadow(meetingPanel, '[data-mode="observer"]'),
+  facilitator: inShadow(meetingPanel, '[data-mode="facilitator"]'),
+});
+settings.bindButtons('timelineTab', {
+  timeline: inShadow(timelineEl, '[data-tab="timeline"]'),
+  compiled: inShadow(timelineEl, '[data-tab="compiled"]'),
+});
+
+// Mute is a single toggle button rather than a choice of values
+if (settings.get('muted')) btnMute.click();
+btnMute.addEventListener('click', () => settings.set('muted', tts.muted));
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

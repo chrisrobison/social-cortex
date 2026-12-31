@@ -1,7 +1,10 @@
+import { KokoroEngine } from './kokoro.js';
+
 /**
  * Pluggable Text-to-Speech (TTS) Provider with Real-Time Lip-Sync Envelope.
  *
  * Supports:
+ * - Optional Kokoro neural TTS running locally in a Web Worker
  * - Browser Web Speech API (`speechSynthesis`) with word-boundary & procedural syllable mouth envelope
  * - Optional Deepgram Aura TTS via `./api/tts-proxy.php` with Web Audio Analyser amplitude lip-sync
  * - Silent / Headless mock timing mode (for deterministic tests & muted studio debugging)
@@ -21,9 +24,10 @@ export class TTSProvider {
   constructor(bus, clock, options = {}) {
     this.bus = bus;
     this.clock = clock;
-    this.mode = options.mode || 'browser'; // 'browser' | 'deepgram-proxy' | 'silent'
+    this.mode = options.mode || 'browser'; // 'browser' | 'kokoro' | 'deepgram-proxy' | 'silent'
     this.proxyEndpoint = options.proxyEndpoint || './api/tts-proxy.php';
     this.muted = Boolean(options.muted);
+    this.kokoro = options.kokoro?.synthesize ? options.kokoro : new KokoroEngine(options.kokoro);
     this.simulatedDurationMs = options.simulatedDurationMs ?? null;
 
     this._speaking = false;
@@ -75,6 +79,16 @@ export class TTSProvider {
         return this._finish();
       } catch (err) {
         console.warn('[TTSProvider] Deepgram proxy failed, falling back to browser TTS:', err.message);
+      }
+    }
+
+    // Until the model has loaded, the browser voice below covers for it
+    if (this.mode === 'kokoro' && !this.muted && this.kokoro.ready) {
+      try {
+        await this._speakViaKokoro(text, { personality, rate });
+        return this._finish();
+      } catch (err) {
+        console.warn('[TTSProvider] Kokoro failed, falling back to browser TTS:', err.message);
       }
     }
 
@@ -133,6 +147,21 @@ export class TTSProvider {
     });
   }
 
+  async _speakViaKokoro(text, { personality, rate }) {
+    // interrupt() must be able to end the wait while audio is still being synthesized
+    let cancelled = false;
+    const interrupted = new Promise((resolve) => {
+      this._resolveActive = () => { cancelled = true; resolve(); };
+    });
+    const synthesis = this.kokoro.synthesize(text, { personality, speed: rate });
+    const blob = await Promise.race([synthesis, interrupted]);
+    if (cancelled) {
+      synthesis.catch(() => {});
+      return;
+    }
+    await this._playBlob(blob);
+  }
+
   async _speakViaProxy(text) {
     const res = await fetch(this.proxyEndpoint, {
       method: 'POST',
@@ -140,7 +169,11 @@ export class TTSProvider {
       body: JSON.stringify({ text }),
     });
     if (!res.ok) throw new Error(`TTS proxy HTTP ${res.status}`);
-    const blob = await res.blob();
+    await this._playBlob(await res.blob());
+  }
+
+  /** Play synthesized audio, driving the mouth from its real amplitude. */
+  _playBlob(blob) {
     const url = URL.createObjectURL(blob);
 
     return new Promise((resolve, reject) => {
@@ -154,6 +187,7 @@ export class TTSProvider {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         ctx = new AudioCtx();
+        ctx.resume().catch(() => {});
         const src = ctx.createMediaElementSource(audio);
         analyser = ctx.createAnalyser();
         analyser.fftSize = 256;

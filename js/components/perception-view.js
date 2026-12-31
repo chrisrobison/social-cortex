@@ -1,8 +1,14 @@
+import { ObjectTracker } from '../perception/object-tracker.js';
+
+const BEHAVIOR_TTL_MS = 2500;
+const TRAIL_LENGTH = 24;
+
 /**
  * <perception-view> Web Component.
  * Renders the live camera stream (or a clean spatial room radar when in replay/no-cam mode)
  * with toggleable face bounding boxes, facial mesh dots, head gaze arrows, participant labels,
- * attention target reticle, and optional screen capture preview.
+ * attention target reticle, body/hand overlays, tracked objects, motion trails,
+ * a plain-text "robot sees" readout, and optional screen capture preview.
  */
 
 export class PerceptionViewElement extends HTMLElement {
@@ -14,6 +20,11 @@ export class PerceptionViewElement extends HTMLElement {
     this._worldState = null;
     this._audioLevel = { rms: 0, vadActive: false, robotSelfAudio: false };
     this._cameraActive = false;
+    this._showObjects = true;
+    this._objectTracker = new ObjectTracker();
+    this._objects = [];
+    this._trails = new Map(); // participantId -> [[x, y]]
+    this._behaviors = new Map(); // participantId -> Map(behavior -> expiry ms)
   }
 
   connectedCallback() {
@@ -102,6 +113,20 @@ export class PerceptionViewElement extends HTMLElement {
           color: #e2e8f0;
         }
         .screen-strip.visible { display: flex; }
+        .seen {
+          font-size: 11px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          color: #cbd5e1;
+          background: rgba(2, 6, 23, 0.7);
+          border: 1px solid rgba(148, 163, 184, 0.18);
+          border-radius: 8px;
+          padding: 8px 10px;
+          max-height: 140px;
+          overflow-y: auto;
+          line-height: 1.6;
+        }
+        .seen h3 { margin: 0; font-size: 10px; letter-spacing: 0.08em; color: #64748b; }
+        .seen .focus { color: #fbbf24; }
       </style>
       <div class="viewport">
         <video id="cam-video" autoplay muted playsinline></video>
@@ -110,6 +135,7 @@ export class PerceptionViewElement extends HTMLElement {
           <span class="pill" id="cam-status">CAMERA OFF (SPATIAL VIEW)</span>
           <span class="pill">
             <label><input type="checkbox" id="toggle-overlays" checked /> Overlays</label>
+            <label><input type="checkbox" id="toggle-objects" checked /> Objects</label>
           </span>
         </div>
       </div>
@@ -119,6 +145,7 @@ export class PerceptionViewElement extends HTMLElement {
         <div class="meter-track"><div class="meter-fill" id="meter-fill"></div></div>
         <span id="rms-val">0.000</span>
       </div>
+      <div class="seen" id="seen"></div>
       <div class="screen-strip" id="screen-strip">
         <span id="screen-summary">No slide active</span>
       </div>
@@ -128,7 +155,44 @@ export class PerceptionViewElement extends HTMLElement {
       this._showLandmarks = e.target.checked;
       this._draw();
     });
+    this.shadowRoot.querySelector('#toggle-objects').addEventListener('change', (e) => {
+      this._showObjects = e.target.checked;
+      this._clearObjects();
+      this.dispatchEvent(new CustomEvent('objects-toggle', { detail: { enabled: this._showObjects } }));
+      this._draw();
+    });
     this._draw();
+    this._renderSeen();
+  }
+
+  get objectsEnabled() {
+    return this._showObjects;
+  }
+
+  addTrailPoint(id, position) {
+    const trail = this._trails.get(id) || [];
+    trail.push([position.x, position.y]);
+    if (trail.length > TRAIL_LENGTH) trail.shift();
+    this._trails.set(id, trail);
+  }
+
+  addBehavior(id, behavior) {
+    const active = this._behaviors.get(id) || new Map();
+    active.set(behavior, performance.now() + BEHAVIOR_TTL_MS);
+    this._behaviors.set(id, active);
+  }
+
+  _activeBehaviors(id) {
+    const active = this._behaviors.get(id);
+    if (!active) return [];
+    const now = performance.now();
+    for (const [name, expiry] of active) if (expiry < now) active.delete(name);
+    return [...active.keys()].map((n) => n.replace(/_/g, ' '));
+  }
+
+  _clearObjects() {
+    this._objectTracker.reset();
+    this._objects = [];
   }
 
   getVideoElement() {
@@ -137,6 +201,11 @@ export class PerceptionViewElement extends HTMLElement {
 
   setCameraActive(active) {
     this._cameraActive = Boolean(active);
+    // Drop detections from the previous source so nothing stale stays on screen
+    this._lastFrame = null;
+    this._trails.clear();
+    this._behaviors.clear();
+    this._clearObjects();
     const vid = this.shadowRoot?.querySelector('#cam-video');
     const st = this.shadowRoot?.querySelector('#cam-status');
     if (vid) vid.classList.toggle('active', this._cameraActive);
@@ -146,11 +215,19 @@ export class PerceptionViewElement extends HTMLElement {
 
   updateFrame(frame) {
     this._lastFrame = frame;
+    this._matchFrameSize(frame);
+    if (this._showObjects && frame?.isFreshDetection !== false) {
+      // People are already tracked by face, so skip the duplicate "person" class
+      const things = (frame?.objects || []).filter((o) => o.label !== 'person');
+      this._objects = this._objectTracker.update(things, performance.now());
+    }
     this._draw();
   }
 
   updateWorldState(snapshot) {
     this._worldState = snapshot;
+    const present = new Set((snapshot?.participants || []).filter((q) => q.present).map((q) => q.id));
+    for (const id of this._trails.keys()) if (!present.has(id)) this._trails.delete(id);
     const strip = this.shadowRoot?.querySelector('#screen-strip');
     const summary = this.shadowRoot?.querySelector('#screen-summary');
     if (strip && summary) {
@@ -162,6 +239,39 @@ export class PerceptionViewElement extends HTMLElement {
       }
     }
     this._draw();
+    this._renderSeen();
+  }
+
+  /** Keep canvas and viewport at the camera's aspect ratio so overlays line up. */
+  _matchFrameSize(frame) {
+    const canvas = this.shadowRoot?.querySelector('#overlay-canvas');
+    const { frameWidth: fw, frameHeight: fh } = frame || {};
+    if (!canvas || !fw || !fh || (canvas.width === fw && canvas.height === fh)) return;
+    canvas.width = fw;
+    canvas.height = fh;
+    this.shadowRoot.querySelector('.viewport').style.aspectRatio = `${fw} / ${fh}`;
+  }
+
+  _renderSeen() {
+    const el = this.shadowRoot?.querySelector('#seen');
+    if (!el) return;
+    const focusId = this._worldState?.robotFocus?.lookingAt;
+    const speakerId = this._worldState?.activeSpeakerId;
+    const people = (this._worldState?.participants || []).filter((p) => p.present).map((p) => {
+      const notes = [
+        p.gaze?.lookingAtCamera ? 'facing robot' : `head ${Math.round(p.headPose?.yaw || 0)}°`,
+        ...(p.id === speakerId || p.isSpeaking ? ['speaking'] : []),
+        ...this._activeBehaviors(p.id),
+      ];
+      const focus = p.id === focusId;
+      return `<div class="${focus ? 'focus' : ''}">${focus ? '👁 ' : ''}${esc(p.name || p.id)} · ${esc(notes.join(' · '))}</div>`;
+    });
+    const objects = this._objects.map((o) => `<div>${esc(o.label)} #${o.id} · ${Math.round(o.score * 100)}%</div>`);
+    const none = '<div>none</div>';
+    el.innerHTML = `
+      <h3>ROBOT SEES · OBJECTS (${objects.length})</h3>${this._showObjects ? objects.join('') || none : '<div>identification off</div>'}
+      <h3>PEOPLE (${people.length})</h3>${people.join('') || none}
+    `;
   }
 
   updateAudioLevel(level) {
@@ -181,6 +291,70 @@ export class PerceptionViewElement extends HTMLElement {
         ? 'VOICE ACTIVE'
         : 'MIC READY';
     rmsEl.textContent = (this._audioLevel.rms || 0).toFixed(3);
+  }
+
+  /** Normalized point -> canvas pixels, mirrored to match the selfie view. */
+  _toCanvas(x, y, canvas) {
+    return [(this._cameraActive ? 1 - x : x) * canvas.width, y * canvas.height];
+  }
+
+  _drawTrail(ctx, trail, color) {
+    if (trail.length < 2) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    trail.forEach(([x, y], i) => {
+      const [px, py] = this._toCanvas(x, y, ctx.canvas);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+
+  _drawObjects(ctx) {
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    for (const o of this._objects) {
+      const [x, y, bw, bh] = o.box;
+      const [left, top] = this._toCanvas(this._cameraActive ? x + bw : x, y, ctx.canvas);
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(left, top, bw * ctx.canvas.width, bh * ctx.canvas.height);
+      const label = `${o.label} #${o.id} ${Math.round(o.score * 100)}%`;
+      const tagY = Math.min(ctx.canvas.height - 16, top + bh * ctx.canvas.height - 16);
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
+      ctx.fillRect(left, tagY, ctx.measureText(label).width + 8, 16);
+      ctx.fillStyle = '#e9d5ff';
+      ctx.fillText(label, left + 4, tagY + 12);
+      this._drawTrail(ctx, o.trail, 'rgba(192, 132, 252, 0.6)');
+    }
+  }
+
+  _drawBodies(ctx) {
+    ctx.fillStyle = '#34d399';
+    for (const body of this._lastFrame?.bodies || []) {
+      const kp = body.keypoints || {};
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
+      ctx.lineWidth = 2;
+      for (const side of ['left', 'right']) {
+        const chain = ['Shoulder', 'Elbow', 'Wrist'].map((j) => kp[side + j]).filter((q) => q && q.score > 0.35);
+        this._drawTrail(ctx, chain.map((q) => [q.x, q.y]), 'rgba(52, 211, 153, 0.7)');
+      }
+      const shoulders = [kp.leftShoulder, kp.rightShoulder].filter((q) => q && q.score > 0.35);
+      this._drawTrail(ctx, shoulders.map((q) => [q.x, q.y]), 'rgba(52, 211, 153, 0.7)');
+      for (const q of Object.values(kp)) {
+        if (q.score <= 0.35) continue;
+        const [px, py] = this._toCanvas(q.x, q.y, ctx.canvas);
+        ctx.fillRect(px - 2, py - 2, 4, 4);
+      }
+    }
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 1.5;
+    for (const hand of this._lastFrame?.hands || []) {
+      if (!hand.box) continue;
+      const [x, y, bw, bh] = hand.box;
+      const [left, top] = this._toCanvas(this._cameraActive ? x + bw : x, y, ctx.canvas);
+      ctx.strokeRect(left, top, bw * ctx.canvas.width, bh * ctx.canvas.height);
+    }
   }
 
   _draw() {
@@ -206,7 +380,11 @@ export class PerceptionViewElement extends HTMLElement {
       ctx.fillText('CAMERA FOV SPATIAL PROJECTION', 16, h - 16);
     }
 
+    if (this._showObjects) this._drawObjects(ctx);
     if (!this._showLandmarks) return;
+
+    this._drawBodies(ctx);
+    for (const trail of this._trails.values()) this._drawTrail(ctx, trail, 'rgba(56, 189, 248, 0.6)');
 
     // Draw mesh dots from live Human.js frame if available
     if (this._lastFrame?.faces) {
@@ -253,7 +431,8 @@ export class PerceptionViewElement extends HTMLElement {
       }
 
       // Label tag
-      const label = `${p.name || p.id}${isSpeaker ? ' 🔊' : ''}${isFocus ? ' 👁' : ''}`;
+      const behaviors = this._activeBehaviors(p.id).map((b) => ` · ${b}`).join('');
+      const label = `${p.name || p.id}${behaviors}${isSpeaker ? ' 🔊' : ''}${isFocus ? ' 👁' : ''}`;
       ctx.font = 'bold 12px system-ui, sans-serif';
       const tw = ctx.measureText(label).width + 12;
       ctx.fillStyle = 'rgba(2, 6, 23, 0.85)';
@@ -272,6 +451,10 @@ export class PerceptionViewElement extends HTMLElement {
       ctx.stroke();
     }
   }
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 if (typeof customElements !== 'undefined' && !customElements.get('perception-view')) {

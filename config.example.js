@@ -28,7 +28,7 @@ window.SOCIAL_CORTEX_CONFIG = {
   },
 
   tts: {
-    // 'browser' (Web Speech API), 'deepgram-proxy' (Deepgram Aura via PHP), or 'silent'
+    // 'browser' (Web Speech API), 'kokoro' (local neural voice), 'deepgram-proxy' (Deepgram Aura via PHP), or 'silent'
     mode: 'browser',
     proxyEndpoint: './api/tts-proxy.php',
   },

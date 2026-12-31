@@ -69,6 +69,17 @@ export class ParticipantTracker {
       this._updateTrack(track, face, timestamp, isFresh);
     }
 
+    // One face and one person just seen: it's the same person who moved fast or
+    // leaned in, not a newcomer.
+    if (faces.length === 1 && assignedFaceIdx.size === 0) {
+      const recent = [...this._tracks.values()].filter((t) => timestamp - t.lastSeen <= this.occlusionGraceMs);
+      if (recent.length === 1) {
+        assignedFaceIdx.add(0);
+        matchedTrackIds.add(recent[0].id);
+        this._updateTrack(recent[0], faces[0], timestamp, isFresh);
+      }
+    }
+
     for (let fi = 0; fi < faces.length; fi += 1) {
       if (!assignedFaceIdx.has(fi)) unmatchedFaces.push(faces[fi]);
     }
@@ -83,7 +94,7 @@ export class ParticipantTracker {
     for (const track of this._tracks.values()) {
       if (matchedTrackIds.has(track.id)) continue;
       const missingMs = timestamp - track.lastSeen;
-      if (track.state === 'present' && missingMs > this.occlusionGraceMs) {
+      if (track.state !== 'departed' && missingMs > this.occlusionGraceMs) {
         track.state = 'departed';
         this.bus.publish('person.departed', {
           id: track.id,

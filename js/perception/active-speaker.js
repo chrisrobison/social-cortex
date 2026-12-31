@@ -11,6 +11,8 @@
  * Includes a reliable manual override fallback (`setManualSpeaker`).
  */
 
+import { SelfEchoFilter } from './self-echo.js';
+
 let utteranceSeq = 0;
 
 export class ActiveSpeakerAttributor {
@@ -23,6 +25,7 @@ export class ActiveSpeakerAttributor {
     this.bus = bus;
     this.clock = clock;
     this.worldState = worldState;
+    this.selfEcho = new SelfEchoFilter(bus, clock);
 
     this._mouthActivity = new Map(); // participantId -> { score, lastTs }
     this._diarizationToParticipant = new Map(); // diarization speaker ID -> participantId
@@ -197,6 +200,8 @@ export class ActiveSpeakerAttributor {
   _onRawTranscript(evt) {
     const text = (evt.data.text || '').trim();
     if (!text) return;
+    // Typed and replayed text can't be an echo; microphone transcripts can
+    if (evt.data.provider !== 'injected' && this.selfEcho.isEcho(text)) return;
 
     const est = this.estimateSpeaker({
       diarizationSpeaker: evt.data.diarizationSpeaker ?? null,
@@ -262,5 +267,6 @@ export class ActiveSpeakerAttributor {
 
   destroy() {
     for (const u of this._unsubs) u();
+    this.selfEcho.destroy();
   }
 }

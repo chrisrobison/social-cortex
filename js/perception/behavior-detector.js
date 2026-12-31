@@ -156,6 +156,7 @@ export function createHeuristicDetectors(config = {}) {
     },
     {
       name: 'hand_raise',
+      once: true, // Report once per raise, not every cooldown while held
       windowMs: 1800,
       cooldownMs: 3500,
       evaluate(samples) {
@@ -289,6 +290,7 @@ export class TemporalBehaviorDetector {
     this._baselines = new Map(); // participantId -> resting baseline
     this._cooldowns = new Map(); // `${participantId}:${behavior}` -> lastEmitTs
     this._smoothed = new Map(); // participantId -> smoothed state
+    this._held = new Set(); // `${participantId}:${behavior}` already reported and still ongoing
     this.alpha = options.smoothingAlpha ?? 0.35;
 
     this._unsub = this.bus.subscribe('person.position.updated', (evt) => {
@@ -353,8 +355,13 @@ export class TemporalBehaviorDetector {
       if (windowSamples.length < 2) continue;
 
       const result = detector.evaluate(windowSamples, baseline, this.tracker);
+      if (detector.once) {
+        if (!result) this._held.delete(cdKey);
+        else if (this._held.has(cdKey)) continue;
+      }
       if (result && result.confidence >= (detector.minConfidence ?? 0.52)) {
         this._cooldowns.set(cdKey, now);
+        if (detector.once) this._held.add(cdKey);
         const duration = Math.round(result.duration || 300);
         const evt = this.bus.publish('behavior.detected', {
           participantId,
@@ -383,6 +390,7 @@ export class TemporalBehaviorDetector {
     this._baselines.clear();
     this._cooldowns.clear();
     this._smoothed.clear();
+    this._held.clear();
   }
 
   destroy() {

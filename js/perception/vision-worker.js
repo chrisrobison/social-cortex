@@ -31,13 +31,15 @@ self.onmessage = async (event) => {
         },
         body: { enabled: Boolean(cfg.enableBody), maxDetected: 6 },
         hand: { enabled: Boolean(cfg.enableHand), maxDetected: 4, landmarks: false },
-        object: { enabled: false },
+        object: { enabled: Boolean(cfg.enableObject), maxDetected: 10, minConfidence: 0.35 },
         gesture: { enabled: false },
         segmentation: { enabled: false },
       });
       await human.load();
       await human.warmup();
       self.postMessage({ type: 'ready' });
+    } else if (type === 'objects' && human) {
+      human.config.object.enabled = event.data.enabled;
     } else if (type === 'detect' && human) {
       const { bitmap, width, height } = event.data;
       if (!canvas || canvas.width !== width || canvas.height !== height) {
