@@ -13,6 +13,12 @@ import { createEvent } from './event-schema.js';
 const LARC_BUS_CDN = 'https://cdn.jsdelivr.net/npm/@larcjs/core@3.0.2/pan-bus.mjs';
 const LARC_CLIENT_CDN = 'https://cdn.jsdelivr.net/npm/@larcjs/core@3.0.2/pan-client.mjs';
 
+function withoutFaceData(event) {
+  if (!event.data?.faces?.some((f) => f.embedding)) return event;
+  const faces = event.data.faces.map(({ embedding, ...face }) => face);
+  return { ...event, data: { ...event.data, faces } };
+}
+
 /**
  * Convert a PAN topic pattern (supporting '*' single-segment or trailing wildcards,
  * e.g. 'person.*', 'behavior.*', '*') into a RegExp.
@@ -164,12 +170,15 @@ export class CortexEventBus {
       }
     }
 
+    // Face descriptors are biometric data: in-process subscribers only, never mirrored or bridged
+    const outbound = withoutFaceData(event);
+
     // Mirror onto LARC <pan-bus> for external Web Components
     if (this._larcClient && meta.mirrorLarc !== false) {
       try {
         this._larcClient.publish({
           topic: type,
-          data: { ...event, __fromCortexBus: true },
+          data: { ...outbound, __fromCortexBus: true },
           retain: Boolean(meta.retain),
         });
       } catch {
@@ -180,7 +189,7 @@ export class CortexEventBus {
     // Notify any attached external transport bridges (e.g. WebSocket SDK bridge)
     for (const bridgeFn of this._externalBridges) {
       try {
-        bridgeFn(event);
+        bridgeFn(outbound);
       } catch {
         // Keep bus resilient
       }

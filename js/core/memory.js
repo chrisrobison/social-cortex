@@ -67,6 +67,16 @@ export class TieredMemory {
     }
   }
 
+  _idbDelete(storeName, key) {
+    return new Promise((resolve) => {
+      if (!this._db) return resolve();
+      const tx = this._db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  }
+
   _idbGetAll(storeName) {
     return new Promise((resolve) => {
       if (!this._db) return resolve([]);
@@ -180,6 +190,16 @@ export class TieredMemory {
     this.t3LongTerm.set(key, record);
     await this._idbPut('participants', record);
     return record;
+  }
+
+  /**
+   * T3: Delete one stored person. Allowed whether or not opt-in is currently on.
+   */
+  async forgetParticipant(name) {
+    const key = String(name || '').trim().toLowerCase();
+    if (!this.t3LongTerm.delete(key)) return false;
+    await this._idbDelete('participants', key);
+    return true;
   }
 
   /**

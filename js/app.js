@@ -537,12 +537,20 @@ document.getElementById('btn-wipe-data').addEventListener('click', async () => {
   refreshViews();
 });
 
+// Opt-in: recognize named people on later visits
+const chkRemember = document.getElementById('chk-remember');
+chkRemember.addEventListener('change', () => {
+  cortex.memory.setLongTermOptIn(chkRemember.checked);
+  if (chkRemember.checked) cortex.tracker.rememberNamed();
+});
+
 // Restore saved preferences last, once every handler above is listening
 const settings = new Settings();
 const byId = (id) => document.getElementById(id);
 const inShadow = (el, selector) => el.shadowRoot.querySelector(selector);
 
 settings.bindControl('personality', personalitySelect);
+settings.bindControl('rememberPeople', chkRemember);
 settings.bindControl('voice', voiceSelect);
 const configured = `${llm.mode}:${llm.model}`; // show the configured default
 llmSelect.value = [...llmSelect.options].some((o) => o.value === configured) ? configured : llm.mode;

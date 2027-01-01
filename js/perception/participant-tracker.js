@@ -183,12 +183,7 @@ export class ParticipantTracker {
     this._counter += 1;
     const id = `participant-${String(this._counter).padStart(3, '0')}`;
 
-    // Check optional opt-in T3 memory match (only when explicitly enabled by user)
-    let matchedName = null;
-    if (this.memory?.t3OptIn && face.embedding) {
-      const match = this.memory.matchOptInFace(face.embedding);
-      if (match) matchedName = match.name;
-    }
+    const matchedName = this._recallName(face.embedding);
 
     const track = {
       id,
@@ -223,18 +218,37 @@ export class ParticipantTracker {
       epistemic: 'observed',
     });
 
-    if (matchedName) {
-      this.bus.publish('person.introduced', {
-        id,
-        name: matchedName,
-        source: 'opt-in-memory',
-      }, {
-        source: 'participant-tracker',
-        participantId: id,
-        startTime: timestamp,
-        epistemic: 'inferred',
-      });
+    if (matchedName) this._publishRecall(id, matchedName, timestamp);
+  }
+
+  /** Name saved from an earlier visit (opt-in only), unless someone here already has it. */
+  _recallName(embedding) {
+    if (!this.memory?.t3OptIn || !embedding) return null;
+    const name = this.memory.matchOptInFace(embedding)?.name;
+    if (!name || [...this._tracks.values()].some((t) => t.name === name)) return null;
+    return name;
+  }
+
+  _publishRecall(id, name, timestamp) {
+    this.bus.publish('person.introduced', { id, name, source: 'opt-in-memory' }, {
+      source: 'participant-tracker',
+      participantId: id,
+      startTime: timestamp,
+      epistemic: 'inferred',
+    });
+  }
+
+  /** Save everyone already named, for when remembering is switched on mid-session. */
+  rememberNamed() {
+    for (const track of this._tracks.values()) {
+      if (track.name) this._remember(track);
     }
+  }
+
+  _remember(track) {
+    this.memory?.rememberParticipant(track.name, {
+      faceDescriptor: track.gallery[0] || track.embedding,
+    });
   }
 
   _updateTrack(track, face, timestamp, isFresh) {
@@ -254,6 +268,14 @@ export class ParticipantTracker {
     if (face.embedding) {
       track.embedding = face.embedding;
       this._learnFace(track, face.embedding);
+    }
+    // The first view of someone is often too poor to recognize; keep trying while unnamed
+    if (!track.name) {
+      const name = this._recallName(face.embedding);
+      if (name) {
+        track.name = name;
+        this._publishRecall(track.id, name, timestamp);
+      }
     }
     track.lastSeen = timestamp;
     track.state = 'present';
@@ -318,6 +340,10 @@ export class ParticipantTracker {
    */
   introduce(participantId, name, source = 'speech') {
     const track = this._tracks.get(participantId);
+    // A manual correction replaces what was saved under the old name
+    if (source === 'manual' && track?.name && track.name.toLowerCase() !== name.toLowerCase()) {
+      this.memory?.forgetParticipant(track.name);
+    }
     if (track) track.name = name;
     this.bus.publish('person.introduced', {
       id: participantId,
@@ -329,11 +355,7 @@ export class ParticipantTracker {
       epistemic: 'confirmed',
     });
 
-    if (this.memory?.t3OptIn && track) {
-      this.memory.rememberParticipant(name, {
-        faceDescriptor: track.embedding,
-      });
-    }
+    if (track) this._remember(track); // no-op unless opted in
   }
 
   /**

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CortexEventBus } from '../js/core/event-bus.js';
+import { TieredMemory } from '../js/core/memory.js';
 import { ParticipantTracker } from '../js/perception/participant-tracker.js';
 
 const vec = (...v) => v.map((n) => n * 20); // far enough apart to read as different people
@@ -45,4 +47,39 @@ test('a momentary bad descriptor does not create a new person', () => {
   run([face(bob, 0.8)], 200);
   run([face(alice, 0.8)]);
   assert.deepEqual(entered(), ['participant-001']);
+});
+
+test('only named, opted-in people are recognized in a later session', async () => {
+  const bus = { subscribe: () => () => {}, publish: () => {} };
+  const memory = new TieredMemory();
+  const visit = (faces) => {
+    const tracker = new ParticipantTracker(bus, { now: () => 0 }, memory);
+    tracker.processFrame({ faces }, 0);
+    return tracker;
+  };
+
+  visit([face(alice)]).introduce('participant-001', 'Alice');
+  assert.equal(memory.t3LongTerm.size, 0); // switch off: nothing saved
+
+  memory.setLongTermOptIn(true);
+  const first = visit([face(alice, 0.2), face(bob, 0.8)]);
+  first.introduce('participant-001', 'Alice');
+  assert.equal(memory.t3LongTerm.size, 1); // unnamed Bob is not saved
+
+  const later = visit([face(alice)]);
+  assert.equal(later.getTrack('participant-001').name, 'Alice');
+
+  later.introduce('participant-001', 'Alicia', 'manual');
+  assert.deepEqual([...memory.t3LongTerm.keys()], ['alicia']);
+});
+
+test('face descriptors are stripped from bridged events', () => {
+  const bus = new CortexEventBus({ enableLarcBridge: false });
+  const local = [];
+  const sent = [];
+  bus.subscribe('vision.frame', (e) => local.push(e));
+  bus.addExternalBridge((e) => sent.push(e));
+  bus.publish('vision.frame', { faces: [face(alice)] });
+  assert.ok(local[0].data.faces[0].embedding);
+  assert.equal(sent[0].data.faces[0].embedding, undefined);
 });
