@@ -10,6 +10,8 @@
  * retains references to supporting observations, and supports one-click full deletion.
  */
 
+import { faceSimilarity, SAME_PERSON } from '../perception/face-similarity.js';
+
 const DB_NAME = 'social_cortex_memory_v1';
 const DB_VERSION = 1;
 
@@ -183,13 +185,13 @@ export class TieredMemory {
   /**
    * T3: Match a face descriptor against explicitly opted-in long-term profiles.
    */
-  matchOptInFace(descriptor, threshold = 0.62) {
+  matchOptInFace(descriptor, threshold = SAME_PERSON) {
     if (!this.t3OptIn || !Array.isArray(descriptor) || descriptor.length === 0) return null;
     let best = null;
     let bestSim = threshold;
     for (const record of this.t3LongTerm.values()) {
       if (!Array.isArray(record.faceDescriptor) || record.faceDescriptor.length !== descriptor.length) continue;
-      const sim = cosineSimilarity(descriptor, record.faceDescriptor);
+      const sim = faceSimilarity(descriptor, record.faceDescriptor);
       if (sim > bestSim) {
         bestSim = sim;
         best = { name: record.name, similarity: Number(sim.toFixed(3)), record };
@@ -219,17 +221,4 @@ export class TieredMemory {
       t3OptIn: this.t3OptIn,
     };
   }
-}
-
-function cosineSimilarity(a, b) {
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    dot += a[i] * b[i];
-    normA += a[i] * a[i];
-    normB += b[i] * b[i];
-  }
-  const denom = Math.sqrt(normA) * Math.sqrt(normB);
-  return denom > 0 ? dot / denom : 0;
 }

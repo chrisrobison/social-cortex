@@ -250,7 +250,7 @@ export class VisualPerception {
     this.enableHand = options.enableHand ?? true;
     this.enableObject = options.enableObject ?? true;
     this.objectsActive = this.enableObject; // Runtime toggle (dev view only)
-    this.enableDescription = options.enableDescription ?? false; // Opt-in face embeddings
+    this.enableDescription = options.enableDescription ?? true; // Face embeddings; saved only with T3 opt-in
     this.useWorker = options.useWorker ?? false;
 
     this.human = null;
@@ -348,6 +348,7 @@ export class VisualPerception {
           enableBody: this.enableBody,
           enableHand: this.enableHand,
           enableObject: this.enableObject,
+          enableDescription: this.enableDescription,
         },
       });
     });

@@ -39,7 +39,7 @@ window.SOCIAL_CORTEX_CONFIG = {
     targetFps: 12,
     enableBody: true,
     enableHand: true,
-    enableDescription: false, // Explicit opt-in for cross-session face recognition
+    enableDescription: true, // Face descriptors, so returning people keep their ID (kept in memory for this session)
     useWorker: false,
   },
 

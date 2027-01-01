@@ -2,10 +2,17 @@
  * Multi-Participant Spatial Continuity Tracker for Social Cortex.
  *
  * Assigns stable session IDs (participant-001, participant-002, ...) across
- * live visual frames using spatial + scale continuity and optional opt-in face
- * descriptor similarity. Handles brief occlusions gracefully so a person
- * passing behind another emits `person.reappeared` rather than creating a new ID.
+ * live visual frames using spatial + scale continuity and face descriptor
+ * similarity. A recognized face keeps its ID for the whole session, however long
+ * it was away. Descriptors stay in memory; saving them across sessions is still
+ * opt-in (T3). Without descriptors only recent positions can be matched.
  */
+
+import { faceSimilarity, SAME_PERSON, DIFFERENT_PERSON } from './face-similarity.js';
+
+const GALLERY_SIZE = 8; // Face samples kept per person (different angles / lighting)
+const CONTINUITY_MS = 1000; // Within this gap, position outweighs a poor descriptor
+const CONFIRM_FRAMES = 4; // Frames an unrecognized face needs while someone known is missing
 
 export class ParticipantTracker {
   /**
@@ -26,6 +33,7 @@ export class ParticipantTracker {
 
     this._counter = 0;
     this._tracks = new Map(); // id -> track state
+    this._pending = []; // unrecognized faces awaiting confirmation
     this._unsub = this.bus.subscribe('vision.frame', (evt) => this.processFrame(evt.data, evt.startTime));
   }
 
@@ -46,8 +54,6 @@ export class ParticipantTracker {
       const f = faces[fi];
       for (const track of this._tracks.values()) {
         const dt = timestamp - track.lastSeen;
-        if (dt > this.reappearWindowMs) continue;
-
         const dist = this._computeMatchCost(track, f, dt);
         const limit = track.state === 'present' ? this.maxMatchDistance : this.maxMatchDistance * 1.45;
         if (dist <= limit) {
@@ -73,7 +79,7 @@ export class ParticipantTracker {
     // leaned in, not a newcomer.
     if (faces.length === 1 && assignedFaceIdx.size === 0) {
       const recent = [...this._tracks.values()].filter((t) => timestamp - t.lastSeen <= this.occlusionGraceMs);
-      if (recent.length === 1) {
+      if (recent.length === 1 && !this._isDifferentFace(recent[0], faces[0], timestamp - recent[0].lastSeen)) {
         assignedFaceIdx.add(0);
         matchedTrackIds.add(recent[0].id);
         this._updateTrack(recent[0], faces[0], timestamp, isFresh);
@@ -87,6 +93,9 @@ export class ParticipantTracker {
     // Create new tracks for genuinely new detections
     for (const face of unmatchedFaces) {
       if ((face.confidence ?? 1) < 0.45) continue;
+      // A blurred or turned face can fail to match for a few frames; don't mint a new ID yet.
+      const someoneMissing = this._tracks.size > matchedTrackIds.size;
+      if (face.embedding && someoneMissing && !this._confirmNewFace(face, timestamp, isFresh)) continue;
       this._createTrack(face, timestamp, isFresh);
     }
 
@@ -114,6 +123,11 @@ export class ParticipantTracker {
   }
 
   _computeMatchCost(track, face, dt) {
+    // A recognized face wins over position and has no time limit
+    const sim = this._trackSimilarity(track, face);
+    if (sim !== null && sim >= SAME_PERSON) return (1 - sim) * 0.1;
+    if (this._isDifferentFace(track, face, dt) || dt > this.reappearWindowMs) return Infinity;
+
     // Predict position slightly using smoothed velocity for fast movers
     const dtSec = Math.min(1.5, Math.max(0, dt / 1000));
     const predX = track.position.x + (track.velocity.x * dtSec * 0.5);
@@ -124,15 +138,45 @@ export class ParticipantTracker {
     const spatialDist = Math.hypot(dx, dy);
 
     const scaleDiff = Math.abs((face.position.width || 0.15) - (track.position.width || 0.15));
-    let cost = spatialDist + scaleDiff * 0.6;
+    return spatialDist + scaleDiff * 0.6;
+  }
 
-    // Optional opt-in embedding bonus when descriptors exist
-    if (track.embedding && face.embedding && track.embedding.length === face.embedding.length) {
-      const sim = cosineSim(track.embedding, face.embedding);
-      if (sim > 0.65) cost *= 0.55;
-      else if (sim < 0.35) cost += 0.2;
+  /** Best similarity against a person's face samples, or null if either side has none. */
+  _trackSimilarity(track, face) {
+    if (!face.embedding?.length || !track.gallery.length) return null;
+    return Math.max(...track.gallery.map((g) => faceSimilarity(g, face.embedding)));
+  }
+
+  _isDifferentFace(track, face, dt) {
+    const sim = this._trackSimilarity(track, face);
+    return sim !== null && sim < DIFFERENT_PERSON && dt > CONTINUITY_MS;
+  }
+
+  _confirmNewFace(face, timestamp, isFresh) {
+    this._pending = this._pending.filter((p) => timestamp - p.lastSeen <= CONTINUITY_MS);
+    let entry = this._pending.find((p) => Math.hypot(
+      p.position.x - face.position.x, p.position.y - face.position.y,
+    ) <= this.maxMatchDistance);
+    if (!entry) {
+      entry = { count: 0 };
+      this._pending.push(entry);
     }
-    return cost;
+    entry.position = { ...face.position };
+    entry.lastSeen = timestamp;
+    if (isFresh) entry.count += 1;
+    if (entry.count < CONFIRM_FRAMES) return false;
+    this._pending.splice(this._pending.indexOf(entry), 1);
+    return true;
+  }
+
+  /** Keep varied samples: skip near-duplicates and anything not clearly this person. */
+  _learnFace(track, embedding) {
+    if (!embedding?.length) return;
+    const sim = this._trackSimilarity(track, { embedding });
+    if (sim !== null && (sim < SAME_PERSON || sim > 0.85)) return;
+    track.gallery.push(embedding);
+    // The first sample is the anchor and is never evicted
+    if (track.gallery.length > GALLERY_SIZE) track.gallery.splice(1, 1);
   }
 
   _createTrack(face, timestamp, isFresh) {
@@ -158,9 +202,11 @@ export class ParticipantTracker {
       gaze: { ...(face.gaze || { bearing: 0, strength: 0, lookingAtCamera: false }) },
       posture: { ...(face.posture || {}) },
       embedding: face.embedding || null,
+      gallery: [],
       buffer: [],
     };
     this._tracks.set(id, track);
+    this._learnFace(track, face.embedding);
     this._appendFeature(track, face, timestamp, isFresh);
 
     this.bus.publish('person.entered', {
@@ -205,7 +251,10 @@ export class ParticipantTracker {
     track.headPose = { ...(face.headPose || track.headPose) };
     track.gaze = { ...(face.gaze || track.gaze) };
     track.posture = { ...(face.posture || track.posture) };
-    if (face.embedding) track.embedding = face.embedding;
+    if (face.embedding) {
+      track.embedding = face.embedding;
+      this._learnFace(track, face.embedding);
+    }
     track.lastSeen = timestamp;
     track.state = 'present';
 
@@ -301,22 +350,10 @@ export class ParticipantTracker {
   reset() {
     this._counter = 0;
     this._tracks.clear();
+    this._pending = [];
   }
 
   destroy() {
     if (this._unsub) this._unsub();
   }
-}
-
-function cosineSim(a, b) {
-  let dot = 0;
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  const d = Math.sqrt(na) * Math.sqrt(nb);
-  return d > 0 ? dot / d : 0;
 }

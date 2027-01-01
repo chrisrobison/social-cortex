@@ -27,6 +27,7 @@ self.onmessage = async (event) => {
           detector: { rotation: true, maxDetected: 6, return: false },
           mesh: { enabled: true },
           iris: { enabled: true },
+          description: { enabled: Boolean(cfg.enableDescription) },
           emotion: { enabled: false },
         },
         body: { enabled: Boolean(cfg.enableBody), maxDetected: 6 },
