@@ -43,8 +43,8 @@
       <button id="btn-toggle-mic" class="btn">Enable Mic</button>
       <button id="btn-toggle-screen" class="btn">Share Screen</button>
       <button id="btn-toggle-mute" class="btn">🔊 Voice On</button>
-      <label class="checkbox-label" title="Saves the name and face data of named people in this browser, to recognize them next visit. Wipe Data deletes them.">
-        <input type="checkbox" id="chk-remember" /> Remember named people
+      <label class="checkbox-label" title="Lets people who agree be recognized on a later visit. Saved in this browser; expires after a year unseen.">
+        <input type="checkbox" id="chk-remember" /> Remember consenting people
       </label>
     </div>
     <div class="group">
@@ -188,7 +188,7 @@
   </main>
 
   <footer class="privacy-footer">
-    <span><strong>Privacy Disclosure:</strong> Video frames are processed locally in your browser via Human.js. Raw video/audio recording is disabled by default. Face data is kept in memory for the current session; with "Remember named people" on, it is also saved in this browser for people who have a name. Audio or compiled text is only sent externally if you enable Deepgram or a remote LLM provider.</span>
+    <span><strong>Privacy Disclosure:</strong> Video frames are processed locally in your browser via Human.js. Raw video/audio recording is disabled by default. Face data is kept in memory for the current session; with "Remember consenting people" on, it is also saved in this browser for people who agree. Say "forget me" to delete it. Audio or compiled text is only sent externally if you enable Deepgram or a remote LLM provider.</span>
   </footer>
 
   <!-- Optional local overrides; see config.example.js -->

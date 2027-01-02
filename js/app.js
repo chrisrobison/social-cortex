@@ -40,6 +40,7 @@ const cortex = new SocialCortex({
   enableLarcBridge: true,
   deepgram: userConfig.deepgram || { enabled: false, tokenEndpoint: './api/deepgram-token.php' },
   vision: userConfig.vision || { targetFps: 12, enableBody: true, enableHand: true },
+  memory: userConfig.memory,
 });
 
 // 2. Instantiate Intelligence & Embodiment Clients consuming SocialCortex
@@ -115,7 +116,10 @@ let currentMeetSearch = '';
 function refreshViews() {
   const snapshot = cortex.getWorldState();
   perceptionView.updateWorldState(snapshot);
-  participantList.update(snapshot, manualSpeakerId);
+  participantList.update(snapshot, manualSpeakerId, {
+    canRemember: cortex.memory.t3OptIn,
+    getConsent: (id) => cortex.tracker.getConsent(id),
+  });
   const compiled = cortex.getContext({ window: 60000, format: 'compact', maxTokens: 1500 });
   timelineEl.update(cortex.timeline.getAll(), compiled);
   const searchResults = currentMeetSearch.trim() ? meet.searchHistory(currentMeetSearch.trim()) : null;
@@ -465,6 +469,15 @@ participantList.addEventListener('participant-rename', (e) => {
   cortex.tracker.introduce(e.detail.id, e.detail.name, 'manual');
   refreshViews();
 });
+participantList.addEventListener('participant-remember', (e) => {
+  cortex.tracker.setConsent(e.detail.id, true, 'operator');
+  refreshViews();
+});
+participantList.addEventListener('participant-forget', async (e) => {
+  await cortex.tracker.forget(e.detail.id);
+  captionEl.textContent = 'Deleted anything saved about that person.';
+  refreshViews();
+});
 participantList.addEventListener('participant-focus', (e) => {
   attention.focus(e.detail.id, { lock: true });
   refreshViews();
@@ -542,6 +555,7 @@ const chkRemember = document.getElementById('chk-remember');
 chkRemember.addEventListener('change', () => {
   cortex.memory.setLongTermOptIn(chkRemember.checked);
   if (chkRemember.checked) cortex.tracker.rememberNamed();
+  refreshViews();
 });
 
 // Restore saved preferences last, once every handler above is listening

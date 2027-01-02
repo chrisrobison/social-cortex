@@ -40,7 +40,7 @@ export class LLMProvider {
         { role: 'system', content: systemPrompt },
         {
           role: 'user',
-          content: `Recent multimodal room context:\n${contextStream}\n\nRespond naturally to ${speakerName}'s latest remark ("${latestUtterance}") in 1-2 concise spoken sentences.`,
+          content: `Recent multimodal room context:\n${contextStream}\n\nRespond naturally to ${speakerName}'s latest remark ("${latestUtterance}") in 1-2 concise spoken sentences. If that remark was clearly meant for someone else or for the room rather than for you, reply with exactly <silent>.`,
         },
       ],
     };

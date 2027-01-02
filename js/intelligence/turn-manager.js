@@ -104,6 +104,9 @@ export class TurnManager {
   _onSpeakingStarted(evt) {
     const speakerId = evt.participantId;
     if (this.state === CONVERSATION_STATES.SPEAKING) {
+      // Someone turned away is talking to a neighbour, not interrupting
+      const yaw = this.worldState.participants.get(speakerId)?.headPose?.yaw ?? 0;
+      if (Math.abs(yaw) > 28) return;
       // Potential interruption — wait briefly before yielding to filter out brief backchannels
       this._interruptStartedAt = evt.startTime;
       this.transition(CONVERSATION_STATES.INTERRUPTED, 'speech_during_robot_turn', {

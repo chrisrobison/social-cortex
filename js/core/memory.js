@@ -12,6 +12,7 @@
 
 import { faceSimilarity, SAME_PERSON } from '../perception/face-similarity.js';
 
+const DAY_MS = 86400000;
 const DB_NAME = 'social_cortex_memory_v1';
 const DB_VERSION = 1;
 
@@ -21,6 +22,11 @@ export class TieredMemory {
     this.t0MaxEntries = options.t0MaxEntries ?? 400;
     this.t1RetentionMs = options.t1RetentionMs ?? 180000;
     this.t3OptIn = Boolean(options.t3OptIn);
+    // Stored people expire after this long unseen, and consent must be renewed after maxAge
+    this.retentionMs = (options.retentionDays ?? 365) * DAY_MS;
+    this.maxAgeMs = (options.maxAgeDays ?? 1095) * DAY_MS;
+    this.groupId = options.groupId ?? 'default'; // Only this group/event can recall them
+    this.now = options.now ?? (() => Date.now());
 
     // T0: Short-lived sensory ring buffer
     this.t0Sensory = [];
@@ -65,6 +71,7 @@ export class TieredMemory {
     for (const p of people) {
       this.t3LongTerm.set(p.key, p);
     }
+    await this.purgeExpired();
   }
 
   _idbDelete(storeName, key) {
@@ -174,13 +181,20 @@ export class TieredMemory {
   /**
    * T3: Store authorized participant info with supporting observation references.
    */
-  async rememberParticipant(name, { preferences = {}, faceDescriptor = null, supportingEventIds = [] } = {}) {
+  async rememberParticipant(name, { preferences = {}, faceDescriptor = null, supportingEventIds = [], consent = null } = {}) {
     if (!this.t3OptIn || !name) return null;
     const key = name.trim().toLowerCase();
     const existing = this.t3LongTerm.get(key);
+    // Nothing is stored without this person's own consent
+    const consentAt = consent ? (consent.at ?? this.now()) : existing?.consentAt;
+    if (!consentAt) return null;
     const record = {
       key,
       name: name.trim(),
+      consentAt,
+      consentSource: consent?.source || existing?.consentSource,
+      groupId: this.groupId,
+      lastSeenAt: this.now(),
       firstRememberedAt: existing?.firstRememberedAt || Date.now(),
       updatedAt: Date.now(),
       preferences: { ...(existing?.preferences || {}), ...preferences },
@@ -190,6 +204,32 @@ export class TieredMemory {
     this.t3LongTerm.set(key, record);
     await this._idbPut('participants', record);
     return record;
+  }
+
+  isExpired(record) {
+    const now = this.now();
+    if (now - (record.lastSeenAt ?? record.updatedAt) > this.retentionMs) return true;
+    return Boolean(record.consentAt) && now - record.consentAt > this.maxAgeMs;
+  }
+
+  /** Consented, unexpired and belonging to this group. */
+  isUsable(record) {
+    return Boolean(record.consentAt) && record.groupId === this.groupId && !this.isExpired(record);
+  }
+
+  async purgeExpired() {
+    for (const record of [...this.t3LongTerm.values()]) {
+      if (this.isExpired(record)) await this.forgetParticipant(record.name);
+    }
+  }
+
+  /** Delete every stored record matching this name or face. */
+  async forgetPerson({ name = null, descriptors = [] } = {}) {
+    const wanted = String(name || '').trim().toLowerCase();
+    const keys = [...this.t3LongTerm.values()].filter((r) => r.key === wanted
+      || descriptors.some((d) => faceSimilarity(d, r.faceDescriptor) >= SAME_PERSON)).map((r) => r.key);
+    for (const key of keys) await this.forgetParticipant(key);
+    return keys.length;
   }
 
   /**
@@ -210,6 +250,7 @@ export class TieredMemory {
     let best = null;
     let bestSim = threshold;
     for (const record of this.t3LongTerm.values()) {
+      if (!this.isUsable(record)) continue;
       if (!Array.isArray(record.faceDescriptor) || record.faceDescriptor.length !== descriptor.length) continue;
       const sim = faceSimilarity(descriptor, record.faceDescriptor);
       if (sim > bestSim) {

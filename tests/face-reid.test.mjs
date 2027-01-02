@@ -64,7 +64,10 @@ test('only named, opted-in people are recognized in a later session', async () =
   memory.setLongTermOptIn(true);
   const first = visit([face(alice, 0.2), face(bob, 0.8)]);
   first.introduce('participant-001', 'Alice');
-  assert.equal(memory.t3LongTerm.size, 1); // unnamed Bob is not saved
+  first.introduce('participant-002', 'Bob');
+  assert.equal(memory.t3LongTerm.size, 0); // named, but nobody has agreed
+  first.setConsent('participant-001', true);
+  assert.equal(memory.t3LongTerm.size, 1); // Bob never agreed
 
   const later = visit([face(alice)]);
   assert.equal(later.getTrack('participant-001').name, 'Alice');
@@ -82,4 +85,26 @@ test('face descriptors are stripped from bridged events', () => {
   bus.publish('vision.frame', { faces: [face(alice)] });
   assert.ok(local[0].data.faces[0].embedding);
   assert.equal(sent[0].data.faces[0].embedding, undefined);
+});
+
+test('stored people expire, stay within their group, and can be forgotten', async () => {
+  let now = 1e12;
+  const day = 86400000;
+  const memory = new TieredMemory({ t3OptIn: true, now: () => now });
+  const save = () => memory.rememberParticipant('Alice', { faceDescriptor: alice, consent: { source: 'spoken' } });
+
+  await save();
+  memory.groupId = 'other-event';
+  assert.equal(memory.matchOptInFace(alice), null);
+  memory.groupId = 'default';
+  assert.equal(memory.matchOptInFace(alice).name, 'Alice');
+
+  now += 366 * day;
+  assert.equal(memory.matchOptInFace(alice), null);
+  await memory.purgeExpired();
+  assert.equal(memory.t3LongTerm.size, 0);
+
+  await save();
+  assert.equal(await memory.forgetPerson({ descriptors: [alice] }), 1);
+  assert.equal(memory.t3LongTerm.size, 0);
 });

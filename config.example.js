@@ -43,6 +43,13 @@ window.SOCIAL_CORTEX_CONFIG = {
     useWorker: false,
   },
 
+  // People who agree to be remembered (only with the studio switch on)
+  memory: {
+    retentionDays: 365, // deleted after this long unseen
+    maxAgeDays: 1095, // must agree again after this long
+    groupId: 'default', // only recalled within this group or event series
+  },
+
   attention: {
     fovHorizontalDeg: 62,
     fovVerticalDeg: 46,

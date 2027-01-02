@@ -188,6 +188,7 @@ export class ParticipantTracker {
     const track = {
       id,
       name: matchedName,
+      consent: matchedName ? { source: 'recalled' } : null, // null: not asked yet
       state: 'present',
       firstSeen: timestamp,
       lastSeen: timestamp,
@@ -218,7 +219,10 @@ export class ParticipantTracker {
       epistemic: 'observed',
     });
 
-    if (matchedName) this._publishRecall(id, matchedName, timestamp);
+    if (matchedName) {
+      this._remember(track); // restarts the expiry clock
+      this._publishRecall(id, matchedName, timestamp);
+    }
   }
 
   /** Name saved from an earlier visit (opt-in only), unless someone here already has it. */
@@ -246,9 +250,31 @@ export class ParticipantTracker {
   }
 
   _remember(track) {
-    this.memory?.rememberParticipant(track.name, {
-      faceDescriptor: track.gallery[0] || track.embedding,
-    });
+    const faceDescriptor = track.gallery[0] || track.embedding;
+    if (!track.consent || !faceDescriptor) return;
+    const consent = track.consent.source === 'recalled' ? null : track.consent; // keep the original date
+    this.memory?.rememberParticipant(track.name, { faceDescriptor, consent });
+  }
+
+  /** Record this person's own answer. Only a yes is ever stored. */
+  setConsent(participantId, granted, source = 'spoken') {
+    const track = this._tracks.get(participantId);
+    if (!track) return;
+    track.consent = granted ? { source, at: this.memory?.now() } : false;
+    if (granted && track.name) this._remember(track);
+  }
+
+  /** null = never asked, false = declined, object = granted */
+  getConsent(participantId) {
+    return this._tracks.get(participantId)?.consent ?? null;
+  }
+
+  /** "Forget me": delete what is stored and stop saving. Session ID and name remain. */
+  async forget(participantId) {
+    const track = this._tracks.get(participantId);
+    if (!track) return 0;
+    track.consent = false;
+    return (await this.memory?.forgetPerson({ name: track.name, descriptors: track.gallery })) ?? 0;
   }
 
   _updateTrack(track, face, timestamp, isFresh) {
@@ -274,6 +300,8 @@ export class ParticipantTracker {
       const name = this._recallName(face.embedding);
       if (name) {
         track.name = name;
+        track.consent = { source: 'recalled' };
+        this._remember(track);
         this._publishRecall(track.id, name, timestamp);
       }
     }
@@ -342,6 +370,9 @@ export class ParticipantTracker {
     const track = this._tracks.get(participantId);
     // A manual correction replaces what was saved under the old name
     if (source === 'manual' && track?.name && track.name.toLowerCase() !== name.toLowerCase()) {
+      // Their consent carries over to the corrected name
+      const record = this.memory?.t3LongTerm.get(track.name.trim().toLowerCase());
+      if (record?.consentAt && track.consent) track.consent = { source: record.consentSource, at: record.consentAt };
       this.memory?.forgetParticipant(track.name);
     }
     if (track) track.name = name;

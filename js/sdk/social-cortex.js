@@ -39,6 +39,7 @@ export class SocialCortex {
       enableLarcBridge: options.enableLarcBridge ?? true,
     });
     this.memory = new TieredMemory({
+      ...(options.memory || {}),
       t3OptIn: Boolean(options.longTermMemoryOptIn),
     });
     this.worldState = new WorldState(this.bus, this.clock);

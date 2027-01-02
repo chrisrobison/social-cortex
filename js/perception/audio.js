@@ -177,6 +177,7 @@ export class AudioPerception {
       rec.lang = 'en-US';
       this.clock.anchorProvider('webspeech', this.clock.now());
 
+      let phraseStart = null;
       rec.onresult = (event) => {
         if (this._robotSpeaking) return; // Ignore robot self-speech
         const now = this.clock.now();
@@ -186,6 +187,7 @@ export class AudioPerception {
           const text = (alt?.transcript || '').trim();
           if (!text) continue;
 
+          phraseStart ??= Math.max(0, now - 600);
           if (res.isFinal) {
             this.bus.publish('transcript.raw', {
               text,
@@ -194,7 +196,8 @@ export class AudioPerception {
               diarizationSpeaker: null,
               words: [],
               provider: 'webspeech',
-            }, { source: 'webspeech', startTime: Math.max(0, now - 600), endTime: now, confidence: alt.confidence || 0.85 });
+            }, { source: 'webspeech', startTime: phraseStart, endTime: now, confidence: alt.confidence || 0.85 });
+            phraseStart = null;
           } else {
             this.bus.publish('transcript.interim', {
               text,

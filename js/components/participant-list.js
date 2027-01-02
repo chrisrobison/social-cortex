@@ -76,7 +76,7 @@ export class ParticipantListElement extends HTMLElement {
     `;
   }
 
-  update(snapshot, manualSpeakerId = null) {
+  update(snapshot, manualSpeakerId = null, { canRemember = false, getConsent = () => null } = {}) {
     this._snapshot = snapshot;
     this._manualSpeakerId = manualSpeakerId;
     const list = this.shadowRoot?.querySelector('#list');
@@ -120,6 +120,8 @@ export class ParticipantListElement extends HTMLElement {
             <button data-action="rename" data-id="${escapeHtml(p.id)}">Name</button>
             <button data-action="focus" data-id="${escapeHtml(p.id)}" title="Focus robot gaze">Look</button>
             <button data-action="speaker" data-id="${escapeHtml(p.id)}" class="${isManual ? 'active' : ''}" title="Manual active speaker override">Mic</button>
+            ${canRemember && p.name && !getConsent(p.id) ? `<button data-action="remember" data-id="${escapeHtml(p.id)}" title="Only if this person has agreed to be remembered">Remember</button>` : ''}
+            <button data-action="forget" data-id="${escapeHtml(p.id)}" title="Delete anything saved about this person">Forget</button>
           </div>
         </div>
       `;
@@ -133,6 +135,8 @@ export class ParticipantListElement extends HTMLElement {
           const inp = list.querySelector(`input[data-name-input="${id}"]`);
           const val = inp?.value?.trim();
           if (val) this.dispatchEvent(new CustomEvent('participant-rename', { detail: { id, name: val }, bubbles: true, composed: true }));
+        } else if (action === 'remember' || action === 'forget') {
+          this.dispatchEvent(new CustomEvent(`participant-${action}`, { detail: { id }, bubbles: true, composed: true }));
         } else if (action === 'focus') {
           this.dispatchEvent(new CustomEvent('participant-focus', { detail: { id }, bubbles: true, composed: true }));
         } else if (action === 'speaker') {
